@@ -12,7 +12,12 @@ const inter = Inter({
 
 export const metadata = {
   title: 'FitCoach Pro - Academia Digital',
-  description: 'Plataforma completa para professores e alunos de academia'
+  description: 'Plataforma completa para professores e alunos de academia',
+  icons: {
+    icon: '/favicon.svg',
+    shortcut: '/favicon.svg',
+    apple: '/favicon.svg'
+  }
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
