@@ -23,7 +23,7 @@ export const metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR" className="dark">
-      <body className={`${inter.variable} font-body bg-gym-gradient text-white min-h-screen antialiased`}>
+      <body className={`${inter.variable} font-sans bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white min-h-screen antialiased`}>
         <AuthProvider>
           <Toaster 
             position="top-right"

@@ -41,9 +41,9 @@ export default function HomePage() {
 
 function UserDashboard({ user }: { user: any }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gymDark via-gymGray-900 to-gymDark">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
       <div className="text-center animate-fade-in">
-        <div className="bg-gradient-to-br from-gymGray-800/90 to-gymGray-700/90 backdrop-blur-lg p-12 rounded-3xl border border-gymGray-600/30 shadow-2xl max-w-2xl mx-4 hover:shadow-lime-500/10 transition-all duration-500">
+        <div className="bg-gradient-to-br from-gray-800/90 to-gray-700/90 backdrop-blur-lg p-12 rounded-3xl border border-gray-600/30 shadow-2xl max-w-2xl mx-4 hover:shadow-lime-500/10 transition-all duration-500">
           <div className="w-20 h-20 bg-gradient-to-r from-lime-400 to-lime-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-lime-500/25 animate-pulse">
             <FiZap className="w-10 h-10 text-black" />
           </div>
@@ -69,9 +69,9 @@ function UserDashboard({ user }: { user: any }) {
 
 function LandingPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gymDark via-gymGray-900 to-gymDark">
+    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
       {/* Navigation */}
-      <nav className="bg-gymGray-800/90 backdrop-blur-lg border-b border-gymGray-600/30 sticky top-0 z-50">
+      <nav className="bg-gray-800/90 backdrop-blur-lg border-b border-gray-600/30 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-3">
@@ -255,7 +255,7 @@ function LandingPage() {
       </div>
 
       {/* Footer */}
-      <footer className="bg-gymGray-800/50 border-t border-gymGray-600/30">
+      <footer className="bg-gray-800/50 border-t border-gray-600/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="flex flex-col md:flex-row justify-between items-center">
             <div className="flex items-center space-x-3 mb-4 md:mb-0">
@@ -280,7 +280,7 @@ function LandingPage() {
             </div>
           </div>
           
-          <div className="border-t border-gymGray-600/30 mt-8 pt-8 text-center text-gray-400">
+          <div className="border-t border-gray-600/30 mt-8 pt-8 text-center text-gray-400">
             <p>&copy; 2025 FitCoach Pro. Todos os direitos reservados.</p>
             <p className="text-sm mt-2">Transformando o fitness com tecnologia.</p>
           </div>
