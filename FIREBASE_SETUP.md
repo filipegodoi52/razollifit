@@ -133,4 +133,4 @@ vercel --prod
 ## Links úteis
 - 🔥 Firebase Console: https://console.firebase.google.com
 - ▲ Vercel Dashboard: https://vercel.com/filipes-projects-dc6b5707/fitcoach-pro
-- 🌐 App em produção: https://fitcoach-j8nysxsyk-filipes-projects-dc6b5707.vercel.app
+- 🌐 App em produção: https://fitcoach-gym.vercel.app

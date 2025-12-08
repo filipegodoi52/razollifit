@@ -229,6 +229,8 @@ vercel --prod
    NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=sua_measurement_id
    ```
 
+   🌐 **App em produção:** https://fitcoach-gym.vercel.app
+
 2. **Configure regras do Firebase Firestore:**
    ```javascript
    rules_version = '2';
