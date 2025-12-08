@@ -17,7 +17,19 @@ import {
 } from 'react-icons/fi';
 
 export default function HomePage() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+
+  // Loading state
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gymDark via-gymGray-900 to-gymDark">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-lime-400/30 border-t-lime-400 rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-400">Carregando...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (user) {
     return (
