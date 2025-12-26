@@ -10,7 +10,7 @@ export default function MessagesPage() {
   const [text, setText] = useState('');
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !db) return;
     const q = query(collection(db, 'messages'), where('participants', 'array-contains', user.uid), orderBy('createdAt', 'desc'));
     const unsub = onSnapshot(q, (snap) => {
       setConvos(snap.docs.map(d => ({ id: d.id, ...(d.data() as any) })));
@@ -19,7 +19,7 @@ export default function MessagesPage() {
   }, [user]);
 
   const send = async () => {
-    if (!user || !text.trim()) return;
+    if (!user || !text.trim() || !db) return;
     // for scaffold: create a public message thread (demo)
     await addDoc(collection(db, 'messages'), {
       participants: [user.uid],

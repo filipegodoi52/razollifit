@@ -4,9 +4,8 @@ import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { sendPasswordResetEmail } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
 import toast from 'react-hot-toast';
+import { supabase } from '@/lib/supabase';
 
 const resetSchema = z.object({
   email: z.string().email('Email inválido')
@@ -25,11 +24,24 @@ export default function ResetPasswordPage() {
   const onSubmit = async (data: ResetForm) => {
     setLoading(true);
     try {
-      await sendPasswordResetEmail(auth, data.email);
+      const redirectTo = typeof window !== 'undefined'
+        ? `${window.location.origin}/reset-password/update`
+        : undefined;
+      const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
+        redirectTo
+      });
+
+      if (error) {
+        throw error;
+      }
+      
       setSent(true);
       toast.success('Email de recuperação enviado!');
     } catch (error: any) {
-      if (error.code === 'auth/user-not-found') {
+      const shouldMaskError = error?.message?.toLowerCase().includes('email rate limit');
+      if (shouldMaskError) {
+        toast.error('Aguarde alguns minutos antes de solicitar outro email.');
+      } else if (error?.status === 400 || error?.message?.includes('user_not_found')) {
         toast.error('Email não encontrado');
       } else {
         toast.error('Erro ao enviar email. Tente novamente');
@@ -44,7 +56,7 @@ export default function ResetPasswordPage() {
       <div className="min-h-screen flex items-center justify-center bg-gymDark px-4">
         <div className="max-w-md w-full text-center space-y-6">
           <div>
-            <h1 className="text-3xl font-bold text-lime-500">FitCoach Pro</h1>
+            <h1 className="text-3xl font-bold text-lime-500">Razolli Fit</h1>
             <p className="text-gray-300 mt-2">Email enviado!</p>
           </div>
 
@@ -67,7 +79,7 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen flex items-center justify-center bg-gymDark px-4">
       <div className="max-w-md w-full space-y-6">
         <div className="text-center">
-          <h1 className="text-3xl font-bold text-lime-500">FitCoach Pro</h1>
+          <h1 className="text-3xl font-bold text-lime-500">Razolli Fit</h1>
           <p className="text-gray-300 mt-2">Recuperar senha</p>
         </div>
 

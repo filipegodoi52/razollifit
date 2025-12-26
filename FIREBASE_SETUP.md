@@ -5,7 +5,7 @@
 ### 1. Criar projeto Firebase
 1. Acesse [Firebase Console](https://console.firebase.google.com)
 2. Clique em "Adicionar projeto"
-3. Nome do projeto: `fitcoach-pro`
+3. Nome do projeto: `razolli-fit`
 4. Desative Google Analytics (opcional)
 5. Clique "Criar projeto"
 
@@ -23,19 +23,19 @@
 ### 4. Configurar Web App
 1. No menu lateral > Project Overview > Configurações (ícone engrenagem)
 2. "Seus apps" > Ícone Web `</>`
-3. Nome do app: "FitCoach Pro Web"
+3. Nome do app: "Razolli Fit Web"
 4. Marque "Also set up Firebase Hosting" (opcional)
 5. Copie as configurações do Firebase
 
 ### 5. Configurar variáveis no Vercel
-Acesse: https://vercel.com/filipes-projects-dc6b5707/fitcoach-pro/settings/environment-variables
+Acesse: https://vercel.com/filipes-projects-dc6b5707/razolli-fit/settings/environment-variables
 
 Adicione as seguintes variáveis:
 ```
 NEXT_PUBLIC_FIREBASE_API_KEY=sua_api_key_aqui
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=fitcoach-pro.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=fitcoach-pro
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=fitcoach-pro.appspot.com
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=razolli-fit.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=razolli-fit
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=razolli-fit.appspot.com
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=123456789
 NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789:web:abcd123456
 NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=G-ABC123456
@@ -132,5 +132,5 @@ vercel --prod
 
 ## Links úteis
 - 🔥 Firebase Console: https://console.firebase.google.com
-- ▲ Vercel Dashboard: https://vercel.com/filipes-projects-dc6b5707/fitcoach-pro
-- 🌐 App em produção: https://fitcoach-gym.vercel.app
+- ▲ Vercel Dashboard: https://vercel.com/filipes-projects-dc6b5707/razolli-fit
+- 🌐 App em produção: https://razolli-fit.vercel.app

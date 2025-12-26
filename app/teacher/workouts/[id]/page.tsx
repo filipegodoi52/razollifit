@@ -16,7 +16,7 @@ export default function WorkoutDetailPage() {
 
   useEffect(() => {
     async function load() {
-      if (!params.id || typeof params.id !== 'string') return;
+      if (!params.id || typeof params.id !== 'string' || !db) return;
       setLoading(true);
       try {
         const snap = await getDoc(doc(db, 'workouts', params.id));
@@ -33,7 +33,7 @@ export default function WorkoutDetailPage() {
   }, [params.id]);
 
   const deleteWorkout = async () => {
-    if (!workout?.id || !confirm('Deletar este treino?')) return;
+    if (!workout?.id || !confirm('Deletar este treino?') || !db) return;
     try {
       await deleteDoc(doc(db, 'workouts', workout.id));
       toast.success('Treino deletado');
@@ -44,7 +44,7 @@ export default function WorkoutDetailPage() {
   };
 
   const toggleExerciseComplete = async (exerciseId: string, completed: boolean) => {
-    if (!workout) return;
+    if (!workout || !db) return;
     try {
       const updated = workout.exercises.map(ex => 
         ex.id === exerciseId ? { ...ex, completed } : ex

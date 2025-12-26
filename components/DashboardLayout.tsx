@@ -1,8 +1,9 @@
 "use client";
-import { ReactNode } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { useAuth } from '@/context/AuthProvider';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { 
   FaDumbbell, 
   FaUser, 
@@ -21,10 +22,14 @@ interface DashboardLayoutProps {
 }
 
 export default function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
-  const { user } = useAuth();
+  const { user, loading, logout } = useAuth();
   const router = useRouter();
 
-  const { logout } = useAuth();
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace('/login');
+    }
+  }, [loading, user, router]);
   
   const handleSignOut = async () => {
     try {
@@ -36,14 +41,24 @@ export default function DashboardLayout({ children, userRole }: DashboardLayoutP
     }
   };
 
-  const role = userRole || user?.role;
+  if (loading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gymDark">
+        <p className="text-lime-400 text-lg font-semibold">Carregando...</p>
+      </div>
+    );
+  }
+
+  const role = userRole || user.role;
 
   const teacherNavItems = [
-    { href: '/teacher', icon: FaUsers, label: 'Alunos' },
+    { href: '/teacher', icon: FaUsers, label: 'Dashboard' },
+    { href: '/teacher/students', icon: FaUsers, label: 'Alunos' },
+    { href: '/teacher/exercises', icon: FaDumbbell, label: 'Exercícios' },
     { href: '/teacher/workouts', icon: FaDumbbell, label: 'Treinos' },
+    { href: '/teacher/templates', icon: FiClipboard, label: 'Templates' },
     { href: '/teacher/assessments', icon: FiClipboard, label: 'Avaliações' },
-    { href: '/messages', icon: FaComments, label: 'Mensagens' },
-    { href: '/teacher/calendar', icon: FaCalendarAlt, label: 'Agenda' }
+    { href: '/messages', icon: FaComments, label: 'Mensagens' }
   ];
 
   const studentNavItems = [
@@ -62,8 +77,17 @@ export default function DashboardLayout({ children, userRole }: DashboardLayoutP
       {/* Sidebar */}
       <div className="w-64 bg-gymGray p-4 flex flex-col">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-lime-500">FitCoach Pro</h1>
-          <p className="text-gray-300 text-sm">
+          <div className="flex justify-center mb-3">
+            <Image 
+              src="/Diego Razolli Fit.png" 
+              alt="Razolli Fit" 
+              width={180} 
+              height={60}
+              className="object-contain"
+              priority
+            />
+          </div>
+          <p className="text-gray-300 text-sm font-medium">
             {role === 'teacher' ? 'Professor' : 'Aluno'}
           </p>
           <p className="text-gray-400 text-xs truncate">{user?.email}</p>

@@ -15,7 +15,7 @@ export default function StudentWorkoutDetailPage() {
 
   useEffect(() => {
     async function load() {
-      if (!params.id || typeof params.id !== 'string') return;
+      if (!params.id || typeof params.id !== 'string' || !db) return;
       setLoading(true);
       try {
         const snap = await getDoc(doc(db, 'workouts', params.id));
@@ -32,7 +32,7 @@ export default function StudentWorkoutDetailPage() {
   }, [params.id]);
 
   const completeExercise = async (exerciseId: string) => {
-    if (!workout) return;
+    if (!workout || !db) return;
     try {
       const updated = workout.exercises.map(ex => 
         ex.id === exerciseId ? { ...ex, completed: true } : ex

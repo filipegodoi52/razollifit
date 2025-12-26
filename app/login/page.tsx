@@ -1,18 +1,18 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '@/context/AuthProvider';
 import toast from 'react-hot-toast';
-import { FiMail, FiLock, FiEye, FiEyeOff, FiLogIn, FiZap, FiUser } from 'react-icons/fi';
+import { FiMail, FiLock, FiEye, FiEyeOff, FiLogIn, FiZap } from 'react-icons/fi';
 
 const loginSchema = z.object({
   email: z.string().email('Email inválido'),
-  password: z.string().min(6, 'Senha deve ter pelo menos 6 caracteres'),
-  role: z.enum(['teacher', 'student'])
+  password: z.string().min(6, 'Senha deve ter pelo menos 6 caracteres')
 });
 
 type LoginForm = z.infer<typeof loginSchema>;
@@ -24,18 +24,17 @@ export default function LoginPage() {
   const { login } = useAuth();
   
   const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { role: 'student' }
+    resolver: zodResolver(loginSchema)
   });
 
   const onSubmit = async (data: LoginForm) => {
     setLoading(true);
     try {
-      await login(data.email, data.password, data.role);
+      const session = await login(data.email, data.password);
       toast.success('Login realizado com sucesso!');
-      router.push(data.role === 'teacher' ? '/teacher' : '/student');
+      router.push(session.role === 'teacher' ? '/teacher' : '/student');
     } catch (error: any) {
-      toast.error('Erro no login. Tente novamente.');
+      toast.error(error?.message || 'Credenciais inválidas. Tente novamente.');
     } finally {
       setLoading(false);
     }
@@ -52,14 +51,18 @@ export default function LoginPage() {
       <div className="relative z-10 w-full max-w-md">
         {/* Header */}
         <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center space-x-3 group mb-8">
-            <div className="w-12 h-12 bg-gradient-to-r from-lime-500 to-lime-600 rounded-xl flex items-center justify-center shadow-lg shadow-lime-500/25 group-hover:shadow-lime-500/40 transition-all duration-300">
-              <span className="text-black font-black text-xl">F</span>
-            </div>
-            <span className="text-2xl font-black text-white">FitCoach Pro</span>
+          <Link href="/" className="inline-block mb-6">
+            <Image 
+              src="/Diego Razolli Fit.png" 
+              alt="Razolli Fit" 
+              width={220} 
+              height={80}
+              className="mx-auto object-contain hover:scale-105 transition-transform duration-300"
+              priority
+            />
           </Link>
           
-          <h1 className="text-4xl font-black text-white mb-3">Bem-vindo de volta!</h1>
+          <h2 className="text-3xl font-bold text-white mb-3">Bem-vindo de volta!</h2>
           <p className="text-gray-400 text-lg">Entre na sua conta para continuar</p>
         </div>
 
@@ -113,27 +116,6 @@ export default function LoginPage() {
               )}
             </div>
 
-            <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-3">
-                Tipo de usuário
-              </label>
-              <div className="relative">
-                <FiUser className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                <select 
-                  className="w-full bg-gymGray-800/50 border border-gymGray-600 rounded-xl pl-12 pr-4 py-4 text-white focus:border-lime-500 focus:ring-2 focus:ring-lime-500/20 focus:outline-none transition-all duration-300 appearance-none"
-                  {...register('role')}
-                >
-                  <option value="student">Aluno</option>
-                  <option value="teacher">Professor</option>
-                </select>
-              </div>
-              {errors.role && (
-                <p className="text-red-400 text-sm mt-2 flex items-center gap-1">
-                  {errors.role.message}
-                </p>
-              )}
-            </div>
-
             <div className="flex justify-between items-center">
               <Link
                 href="/reset-password"
@@ -159,31 +141,18 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-8 text-center">
-            <p className="text-gray-400 mb-4">
-              Não tem uma conta?{' '}
-              <Link href="/register" className="text-lime-400 hover:text-lime-300 font-semibold transition-colors duration-200">
-                Cadastre-se gratuitamente
-              </Link>
-            </p>
-          </div>
         </div>
 
-        {/* Demo Section */}
         <div className="mt-8 bg-gradient-to-br from-gymGray-800/60 to-gymGray-700/60 backdrop-blur-sm rounded-2xl border border-gymGray-600/20 p-6">
           <div className="flex items-center justify-center mb-3">
             <FiZap className="w-5 h-5 text-lime-400 mr-2" />
-            <span className="text-lime-400 font-bold">Modo Demo</span>
+            <span className="text-lime-400 font-bold">Acesso rápido</span>
           </div>
-          <p className="text-sm text-gray-300 text-center mb-3">
-            Teste o aplicativo sem cadastro
+          <p className="text-sm text-gray-300 text-center">
+            Professor padrão:
+            <br />
+            <span className="font-semibold text-white">diego@razollifit.com</span> · Senha <span className="font-semibold text-white">123456</span>
           </p>
-          <Link 
-            href="/contas-teste" 
-            className="block text-center text-lime-400 hover:text-lime-300 font-medium text-sm transition-colors duration-200"
-          >
-            Ver contas de teste disponíveis →
-          </Link>
         </div>
       </div>
     </div>

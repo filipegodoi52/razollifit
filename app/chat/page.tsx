@@ -44,7 +44,7 @@ export default function ChatPage() {
   // Load available users to chat with
   useEffect(() => {
     async function loadUsers() {
-      if (!user) return;
+      if (!user || !db) return;
       try {
         const q = query(
           collection(db, 'users'), 
@@ -65,7 +65,7 @@ export default function ChatPage() {
 
   // Load messages between user and selected user
   useEffect(() => {
-    if (!user || !selectedUserId) return;
+    if (!user || !selectedUserId || !db) return;
     
     setLoading(true);
     const q = query(
@@ -90,7 +90,7 @@ export default function ChatPage() {
   }, [user, selectedUserId]);
 
   const sendMessage = async () => {
-    if (!user || !selectedUserId || !newMessage.trim()) return;
+    if (!user || !selectedUserId || !newMessage.trim() || !db) return;
 
     try {
       await addDoc(collection(db, 'messages'), {

@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { 
   FiPlus, 
@@ -16,7 +16,9 @@ import {
 } from 'react-icons/fi';
 import MuscleGroupSelector from './MuscleGroupSelector';
 import { getExercisesByMuscleGroups, Exercise } from '@/lib/exercises';
-import { getMockStudents } from '@/lib/members';
+import type { User } from '@/types/index';
+import { safeStorage } from '@/lib/storage';
+import { fetchStudents } from '@/lib/members';
 
 export interface WorkoutExercise {
   exercise: Exercise;
@@ -70,13 +72,80 @@ export default function WorkoutBuilder({ onSave, onCancel, initialWorkout }: Wor
   const [showExerciseDetails, setShowExerciseDetails] = useState<string | null>(null);
   const [currentStep, setCurrentStep] = useState<'groups' | 'exercises' | 'members' | 'details'>('groups');
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
-  const [students, setStudents] = useState(() => getMockStudents());
+  const [students, setStudents] = useState<User[]>([]);
+  const [loadingStudents, setLoadingStudents] = useState(true);
+
+  useEffect(() => {
+    const cachedStudents = safeStorage.getItem('all-students');
+    if (cachedStudents) {
+      try {
+        const parsed = JSON.parse(cachedStudents);
+        setStudents(parsed);
+      } catch (error) {
+        console.warn('Não foi possível ler cache local de alunos:', error);
+      }
+    }
+
+    let isMounted = true;
+
+    const loadStudents = async () => {
+      try {
+        setLoadingStudents(true);
+        const fetchedStudents = await fetchStudents();
+        if (!isMounted) return;
+        setStudents(fetchedStudents);
+        safeStorage.setItem('all-students', JSON.stringify(fetchedStudents));
+      } catch (error) {
+        console.error('Erro ao carregar alunos:', error);
+        if (!cachedStudents) {
+          toast.error('Não foi possível carregar a lista de alunos');
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingStudents(false);
+        }
+      }
+    };
+
+    void loadStudents();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Atualizar exercícios disponíveis quando grupos musculares mudam
   useEffect(() => {
     if (selectedMuscleGroups.length > 0) {
+      // Carregar exercícios padrão
       const exercises = getExercisesByMuscleGroups(selectedMuscleGroups);
-      setAvailableExercises(exercises);
+      
+      // Carregar exercícios personalizados do professor
+      const customExercises = JSON.parse(safeStorage.getItem('custom-exercises') || '[]');
+      
+      // Filtrar exercícios personalizados pelo grupo muscular selecionado
+      const filteredCustom = customExercises.filter((ex: any) => 
+        selectedMuscleGroups.some(group => 
+          ex.muscleGroup?.toLowerCase().includes(group.toLowerCase()) ||
+          group.toLowerCase().includes(ex.muscleGroup?.toLowerCase() || '')
+        )
+      );
+      
+      // Combinar exercícios padrão com personalizados
+      const allExercises = [...exercises, ...filteredCustom.map((ex: any) => ({
+        id: ex.id,
+        name: ex.name,
+        muscleGroup: ex.muscleGroup || 'Outro',
+        difficulty: ex.difficulty || 'intermediario',
+        equipment: ex.equipment || 'livre',
+        description: ex.notes || 'Exercício personalizado',
+        instructions: ex.notes ? [ex.notes] : ['Exercício criado pelo professor'],
+        tips: ex.videoUrl ? [`Vídeo: ${ex.videoUrl}`] : [],
+        videoUrl: ex.videoUrl,
+        isCustom: true
+      }))];
+      
+      setAvailableExercises(allExercises);
     } else {
       setAvailableExercises([]);
     }
@@ -208,7 +277,14 @@ export default function WorkoutBuilder({ onSave, onCancel, initialWorkout }: Wor
                     >
                       <div className="flex justify-between items-start mb-3">
                         <div className="flex-1">
-                          <h5 className="font-bold text-white mb-1">{exercise.name}</h5>
+                          <div className="flex items-center gap-2 mb-1">
+                            <h5 className="font-bold text-white">{exercise.name}</h5>
+                            {(exercise as any).isCustom && (
+                              <span className="px-2 py-0.5 bg-purple-500/20 text-purple-400 rounded text-xs font-medium">
+                                Personalizado
+                              </span>
+                            )}
+                          </div>
                           <div className="flex items-center gap-2 mb-2">
                             <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gradient-to-r ${difficultyColors[exercise.difficulty]} text-white`}>
                               {difficultyLabels[exercise.difficulty]}
@@ -218,6 +294,17 @@ export default function WorkoutBuilder({ onSave, onCancel, initialWorkout }: Wor
                             </span>
                           </div>
                           <p className="text-sm text-gray-300">{exercise.description}</p>
+                          {(exercise as any).videoUrl && (
+                            <a
+                              href={(exercise as any).videoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-red-400 hover:text-red-300 flex items-center gap-1 mt-2"
+                            >
+                              <FiInfo className="w-3 h-3" />
+                              Ver vídeo no YouTube
+                            </a>
+                          )}
                         </div>
                         
                         <div className="flex gap-2 ml-4">
@@ -340,9 +427,10 @@ export default function WorkoutBuilder({ onSave, onCancel, initialWorkout }: Wor
                 </button>
                 <button
                   onClick={() => setCurrentStep('members')}
-                  className="bg-gradient-to-r from-lime-500 to-lime-600 text-black font-bold px-8 py-3 rounded-xl hover:from-lime-400 hover:to-lime-500 transition-all duration-300"
+                  className="bg-gradient-to-r from-lime-500 to-lime-600 text-black font-bold px-8 py-3 rounded-xl hover:from-lime-400 hover:to-lime-500 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={loadingStudents}
                 >
-                  Próximo: Selecionar Membros
+                  {loadingStudents ? 'Carregando alunos...' : 'Próximo: Selecionar Membros'}
                 </button>
               </div>
             )}
@@ -358,29 +446,42 @@ export default function WorkoutBuilder({ onSave, onCancel, initialWorkout }: Wor
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {students.map((s) => {
-                const selected = selectedMembers.includes(s.uid);
-                return (
-                  <div key={s.uid} className={`p-4 rounded-xl border ${selected ? 'border-lime-500 bg-gymGray-800/60' : 'border-gymGray-700 bg-gymGray-800/40'}`}>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="font-semibold text-white">{s.name || s.email}</div>
-                        <div className="text-sm text-gray-400">{s.email}</div>
-                      </div>
-                      <div>
-                        <button
-                          onClick={() => {
-                            setSelectedMembers(prev => prev.includes(s.uid) ? prev.filter(id => id !== s.uid) : [...prev, s.uid]);
-                          }}
-                          className={`px-3 py-1 rounded ${selected ? 'bg-lime-500 text-black' : 'bg-gymGray-700 text-gray-200'}`}
-                        >
-                          {selected ? 'Selecionado' : 'Selecionar'}
-                        </button>
+              {loadingStudents ? (
+                <div className="md:col-span-3 p-6 bg-gymGray-800/50 border border-gymGray-700 rounded-xl text-center text-gray-300">
+                  Carregando alunos...
+                </div>
+              ) : students.length === 0 ? (
+                <div className="md:col-span-3 p-6 bg-gymGray-800/50 border border-gymGray-700 rounded-xl text-center text-gray-300 space-y-2">
+                  <p>Nenhum aluno disponível. Cadastre um aluno antes de atribuir o treino.</p>
+                  <a href="/teacher/students/new" className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-lime-500 text-black font-semibold hover:bg-lime-400 transition-colors">
+                    Cadastrar Aluno
+                  </a>
+                </div>
+              ) : (
+                students.map((s) => {
+                  const selected = selectedMembers.includes(s.uid);
+                  return (
+                    <div key={s.uid} className={`p-4 rounded-xl border ${selected ? 'border-lime-500 bg-gymGray-800/60' : 'border-gymGray-700 bg-gymGray-800/40'}`}>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="font-semibold text-white">{s.name || s.email}</div>
+                          <div className="text-sm text-gray-400">{s.email}</div>
+                        </div>
+                        <div>
+                          <button
+                            onClick={() => {
+                              setSelectedMembers(prev => prev.includes(s.uid) ? prev.filter(id => id !== s.uid) : [...prev, s.uid]);
+                            }}
+                            className={`px-3 py-1 rounded ${selected ? 'bg-lime-500 text-black' : 'bg-gymGray-700 text-gray-200'}`}
+                          >
+                            {selected ? 'Selecionado' : 'Selecionar'}
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
 
             <div className="flex justify-center gap-4">

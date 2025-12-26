@@ -1,4 +1,4 @@
-# FitCoach Pro 💪
+# Razolli Fit 💪
 
 Sistema completo de gestão de academia com interface para professores e alunos.
 
@@ -229,7 +229,7 @@ vercel --prod
    NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=sua_measurement_id
    ```
 
-   🌐 **App em produção:** https://fitcoach-gym.vercel.app
+  🌐 **App em produção:** https://razolli-fit.vercel.app
 
 2. **Configure regras do Firebase Firestore:**
    ```javascript
@@ -261,4 +261,4 @@ Para dúvidas e suporte:
 
 ---
 
-**FitCoach Pro** - Transformando a forma como professores e alunos interagem no mundo fitness! 💪
+**Razolli Fit** - Transformando a forma como professores e alunos interagem no mundo fitness! 💪

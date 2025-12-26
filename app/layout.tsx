@@ -11,7 +11,7 @@ const inter = Inter({
 });
 
 export const metadata = {
-  title: 'FitCoach Pro - Academia Digital',
+  title: 'Razolli Fit - Academia Digital',
   description: 'Plataforma completa para professores e alunos de academia',
   icons: {
     icon: '/favicon.svg',

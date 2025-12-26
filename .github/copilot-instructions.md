@@ -1,4 +1,4 @@
-# FitCoach Pro Copilot Instructions
+# Razolli Fit Copilot Instructions
 
 Track customization steps here. Remove comments once project stabilized.
 
@@ -8,3 +8,4 @@ Track customization steps here. Remove comments once project stabilized.
 - [ ] Documentation (README, env example).
 
 Update this checklist as tasks are completed.
+    ”” ”““  µµµµµµµµµµµµµµµµµµµµµµµµµµµµµµµµµµ  

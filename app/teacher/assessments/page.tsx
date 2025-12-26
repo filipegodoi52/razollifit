@@ -1,9 +1,10 @@
 "use client";
+import { safeStorage } from '@/lib/storage';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthProvider';
 import DashboardLayout from '@/components/DashboardLayout';
-import { getMockStudents } from '@/lib/members';
+import type { User } from '@/types/index';
 import { 
   FiUser, 
   FiPlus, 
@@ -33,11 +34,15 @@ interface PhysicalAssessment {
 export default function TeacherAssessmentsPage() {
   const { user } = useAuth();
   const [assessments, setAssessments] = useState<PhysicalAssessment[]>([]);
-  const [students] = useState(() => getMockStudents());
+  const [students, setStudents] = useState<User[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'recent' | 'pending'>('all');
 
   useEffect(() => {
+    // Load students from localStorage
+    const savedStudents = JSON.parse(safeStorage.getItem('all-students') || '[]');
+    setStudents(savedStudents);
+
     // Mock data - em produção viria do backend
     const mockAssessments: PhysicalAssessment[] = [
       {

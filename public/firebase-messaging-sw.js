@@ -17,7 +17,7 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(function(payload) {
-  const notificationTitle = payload.notification?.title || 'FitCoach Pro';
+  const notificationTitle = payload.notification?.title || 'Razolli Fit';
   const notificationOptions = {
     body: payload.notification?.body || '',
     icon: '/favicon.ico'

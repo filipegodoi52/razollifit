@@ -1,8 +1,9 @@
 "use client";
+import { safeStorage } from '@/lib/storage';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/DashboardLayout';
-import { getMockStudents } from '@/lib/members';
+import type { User } from '@/types/index';
 import Link from 'next/link';
 import { 
   FiUser, 
@@ -51,9 +52,13 @@ export default function AssessmentDetailsPage() {
   const router = useRouter();
   const [assessment, setAssessment] = useState<AssessmentData | null>(null);
   const [previousAssessment, setPreviousAssessment] = useState<AssessmentData | null>(null);
-  const [students] = useState(() => getMockStudents());
+  const [students, setStudents] = useState<User[]>([]);
 
   useEffect(() => {
+    // Load students from localStorage
+    const savedStudents = JSON.parse(safeStorage.getItem('all-students') || '[]');
+    setStudents(savedStudents);
+
     // Mock data - em produção viria do backend
     const mockAssessment: AssessmentData = {
       id: params.id as string,

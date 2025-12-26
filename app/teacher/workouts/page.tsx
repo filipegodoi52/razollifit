@@ -1,22 +1,26 @@
 "use client";
+import { safeStorage } from '@/lib/storage';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Workout } from '../../../types';
+import { Workout, User } from '../../../types';
 import DashboardLayout from '@/components/DashboardLayout';
-import { getMockStudents } from '@/lib/members';
 
 export default function TeacherWorkouts() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
+  const [students, setStudents] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
     try {
-      const saved = JSON.parse(localStorage.getItem('teacher-workouts') || '[]');
-      setWorkouts(saved);
+      const savedWorkouts = JSON.parse(safeStorage.getItem('teacher-workouts') || '[]');
+      const savedStudents = JSON.parse(safeStorage.getItem('all-students') || '[]');
+      setWorkouts(savedWorkouts);
+      setStudents(savedStudents);
     } catch (e) {
       console.error('Erro carregando treinos locais', e);
       setWorkouts([]);
+      setStudents([]);
     } finally {
       setLoading(false);
     }
@@ -42,7 +46,7 @@ export default function TeacherWorkouts() {
                     <div className="text-sm text-gray-400">
                       Alvos: {w.assignedMemberIds && w.assignedMemberIds.length > 0 ? (
                         w.assignedMemberIds.map((id: string) => {
-                          const s = getMockStudents().find(st => st.uid === id);
+                          const s = students.find(st => st.uid === id);
                           return s ? s.name : id;
                         }).join(', ')
                       ) : w.studentId ? w.studentId : 'Não atribuído'}
