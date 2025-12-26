@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { z } from 'zod';
@@ -21,7 +21,7 @@ type FormValues = z.infer<typeof schema>;
 
 type RecoveryState = 'loading' | 'ready' | 'error' | 'success';
 
-export default function UpdatePasswordPage() {
+function UpdatePasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [state, setState] = useState<RecoveryState>('loading');
@@ -220,5 +220,17 @@ export default function UpdatePasswordPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function UpdatePasswordPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gymDark via-gymGray-900 to-gymDark">
+        <div className="text-white">Carregando...</div>
+      </div>
+    }>
+      <UpdatePasswordContent />
+    </Suspense>
   );
 }
