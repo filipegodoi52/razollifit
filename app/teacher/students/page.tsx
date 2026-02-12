@@ -17,7 +17,8 @@ import {
   FiAlertCircle,
   FiClipboard,
   FiX,
-  FiCheckCircle
+  FiCheckCircle,
+  FiActivity
 } from 'react-icons/fi';
 import DashboardLayout from '@/components/DashboardLayout';
 import { safeStorage } from '@/lib/storage';
@@ -25,10 +26,11 @@ import { supabase } from '@/lib/supabase';
 import { fetchStudents, mapPaymentStatusToSupabase } from '@/lib/members';
 import { useAuth } from '@/context/AuthProvider';
 import type { User, PaymentStatus, WorkoutTemplate, Workout } from '@/types/index';
+import { createWorkout, fetchWorkoutsByTeacher } from '@/lib/workouts';
 
 export default function StudentsPage() {
   const router = useRouter();
-  const { loading: authLoading } = useAuth();
+  const { loading: authLoading, user } = useAuth();
   const [students, setStudents] = useState<User[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -37,6 +39,7 @@ export default function StudentsPage() {
   const [selectedStudent, setSelectedStudent] = useState<User | null>(null);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('');
+  const [workoutsByStudent, setWorkoutsByStudent] = useState<Record<string, Workout>>({});
   const loadTemplates = useCallback(() => {
     const savedTemplates = safeStorage.getItem('workout-templates');
     if (savedTemplates) {
@@ -86,8 +89,28 @@ export default function StudentsPage() {
         return student;
       });
 
-      setStudents(updatedStudents);
-      safeStorage.setItem('all-students', JSON.stringify(updatedStudents));
+      let cachedStudents: User[] = [];
+      try {
+        const cached = safeStorage.getItem('all-students');
+        cachedStudents = cached ? JSON.parse(cached) : [];
+      } catch (cacheError) {
+        console.warn('Não foi possível ler cache local de alunos:', cacheError);
+      }
+
+      if (updatedStudents.length === 0 && cachedStudents.length > 0) {
+        setStudents(cachedStudents);
+        return;
+      }
+
+      const mergedStudents = [...updatedStudents];
+      cachedStudents.forEach((cachedStudent) => {
+        if (!mergedStudents.some(student => student.uid === cachedStudent.uid)) {
+          mergedStudents.push(cachedStudent);
+        }
+      });
+
+      setStudents(mergedStudents);
+      safeStorage.setItem('all-students', JSON.stringify(mergedStudents));
     } catch (error) {
       console.error('Erro ao carregar alunos:', error);
       toast.error('Não foi possível carregar os alunos');
@@ -96,11 +119,48 @@ export default function StudentsPage() {
     }
   }, []);
 
+  const loadWorkouts = useCallback(async () => {
+    if (!user?.uid) return;
+
+    try {
+      const remoteWorkouts = await fetchWorkoutsByTeacher(user.uid);
+      safeStorage.setItem('teacher-workouts', JSON.stringify(remoteWorkouts));
+
+      const byStudent: Record<string, Workout> = {};
+      remoteWorkouts.forEach((workout) => {
+        if (!workout.studentId) return;
+        const existing = byStudent[workout.studentId];
+        if (!existing || new Date(existing.createdAt).getTime() < new Date(workout.createdAt).getTime()) {
+          byStudent[workout.studentId] = workout;
+        }
+      });
+
+      setWorkoutsByStudent(byStudent);
+    } catch (error) {
+      console.error('Erro ao carregar treinos:', error);
+      try {
+        const cached = JSON.parse(safeStorage.getItem('teacher-workouts') || '[]');
+        const byStudent: Record<string, Workout> = {};
+        cached.forEach((workout: Workout) => {
+          if (!workout.studentId) return;
+          const existing = byStudent[workout.studentId];
+          if (!existing || new Date(existing.createdAt).getTime() < new Date(workout.createdAt).getTime()) {
+            byStudent[workout.studentId] = workout;
+          }
+        });
+        setWorkoutsByStudent(byStudent);
+      } catch (cacheError) {
+        console.error('Erro ao carregar treinos do cache:', cacheError);
+      }
+    }
+  }, [user?.uid]);
+
   useEffect(() => {
     if (authLoading) return;
     void loadStudents();
     loadTemplates();
-  }, [authLoading, loadStudents, loadTemplates]);
+    void loadWorkouts();
+  }, [authLoading, loadStudents, loadTemplates, loadWorkouts]);
 
   const handleDeleteStudent = async (studentId: string) => {
     if (!confirm('Tem certeza que deseja excluir este aluno? Esta ação não pode ser desfeita.')) return;
@@ -182,9 +242,14 @@ export default function StudentsPage() {
     setShowTemplateModal(true);
   };
 
-  const handleApplyTemplate = () => {
+  const handleApplyTemplate = async () => {
     if (!selectedTemplate || !selectedStudent) {
       toast.error('Selecione um template');
+      return;
+    }
+
+    if (!user?.uid) {
+      toast.error('Você precisa estar autenticado para aplicar um template');
       return;
     }
 
@@ -194,24 +259,35 @@ export default function StudentsPage() {
       return;
     }
 
-    // Create workout from template
-    const newWorkout: Workout = {
-      id: Date.now().toString(),
-      studentId: selectedStudent.uid,
-      title: template.name,
-      description: template.description,
-      teacherId: 'teacher', // Get from auth context
-      exercises: template.exercises || [],
-      createdAt: new Date().toISOString(),
+    let newWorkout: Workout | null = null;
+    try {
+      newWorkout = await createWorkout({
+        title: template.name,
+        description: template.description,
+        teacherId: user.uid,
+        studentId: selectedStudent.uid,
+        exercises: template.exercises || []
+      });
+    } catch (error) {
+      console.error('Erro ao criar treino via Supabase:', error);
+      toast.error('Não foi possível criar o treino.');
+      return;
+    }
+
+    const decoratedWorkout: Workout = {
+      ...newWorkout,
       isTemplate: false,
       templateCategory: template.category as any
     };
 
-    // Save workout
     const savedWorkouts = safeStorage.getItem('teacher-workouts');
     const workouts = savedWorkouts ? JSON.parse(savedWorkouts) : [];
-    workouts.push(newWorkout);
-    safeStorage.setItem('teacher-workouts', JSON.stringify(workouts));
+    safeStorage.setItem('teacher-workouts', JSON.stringify([decoratedWorkout, ...workouts]));
+
+    setWorkoutsByStudent(prev => ({
+      ...prev,
+      [selectedStudent.uid]: decoratedWorkout
+    }));
 
     // Update template usage count
     const updatedTemplates = templates.map(t => 
@@ -392,6 +468,24 @@ export default function StudentsPage() {
                     >
                       <FiClipboard className="w-5 h-5" />
                     </button>
+
+                    {workoutsByStudent[student.uid] ? (
+                      <Link
+                        href={`/teacher/workouts/${workoutsByStudent[student.uid].id}`}
+                        className="btn-secondary p-2 inline-flex items-center justify-center"
+                        title="Editar treino do aluno"
+                      >
+                        <FiActivity className="w-5 h-5" />
+                      </Link>
+                    ) : (
+                      <button
+                        className="btn-secondary p-2 opacity-50 cursor-not-allowed"
+                        title="Aluno sem treino aplicado"
+                        disabled
+                      >
+                        <FiActivity className="w-5 h-5" />
+                      </button>
+                    )}
 
                     <Link
                       href={`/teacher/students/${student.uid}/edit`}

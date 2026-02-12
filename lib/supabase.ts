@@ -120,6 +120,75 @@ export type Database = {
         };
         Relationships: [];
       };
+      workout_history: {
+        Row: {
+          id: string;
+          student_id: string;
+          workout_id: string | null;
+          workout_title: string;
+          completed_at: string;
+          duration_ms: number;
+          weights_snapshot: any;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          workout_id?: string | null;
+          workout_title: string;
+          completed_at: string;
+          duration_ms: number;
+          weights_snapshot: any;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          student_id?: string;
+          workout_id?: string | null;
+          workout_title?: string;
+          completed_at?: string;
+          duration_ms?: number;
+          weights_snapshot?: any;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      assessments: {
+        Row: {
+          id: string;
+          student_id: string;
+          teacher_id: string;
+          date: string;
+          measurements: any;
+          objectives: string[] | null;
+          observations: string | null;
+          next_assessment_date: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          teacher_id: string;
+          date: string;
+          measurements: any;
+          objectives?: string[] | null;
+          observations?: string | null;
+          next_assessment_date?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          student_id?: string;
+          teacher_id?: string;
+          date?: string;
+          measurements?: any;
+          objectives?: string[] | null;
+          observations?: string | null;
+          next_assessment_date?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
   };
 };

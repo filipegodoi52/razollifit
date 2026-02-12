@@ -8,6 +8,7 @@ import { toast } from 'react-hot-toast';
 import { FiSave, FiX, FiPlus, FiTrash2, FiCopy, FiBookOpen, FiSearch } from 'react-icons/fi';
 import type { WorkoutTemplate, Exercise } from '@/types/index';
 import { exercises as exerciseLibrary, Exercise as LibraryExercise } from '@/lib/exercises';
+import { createTemplate } from '@/lib/templates';
 
 export default function NewTemplatePage() {
   const router = useRouter();
@@ -29,12 +30,19 @@ export default function NewTemplatePage() {
   }>>([
     { day: 'A', exercises: [], focusArea: '' }
   ]);
+  const [saving, setSaving] = useState(false);
   
   const [currentDayIndex, setCurrentDayIndex] = useState(0);
   const [showExerciseLibrary, setShowExerciseLibrary] = useState(false);
   const [librarySearch, setLibrarySearch] = useState('');
   const [libraryFilter, setLibraryFilter] = useState<string>('all');
   const [customExercises, setCustomExercises] = useState<Exercise[]>([]);
+
+  const normalizeText = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
 
   // Carregar exercícios personalizados
   useEffect(() => {
@@ -149,59 +157,74 @@ export default function NewTemplatePage() {
   };
 
   const filteredLibraryExercises = exerciseLibrary.filter(ex => {
-    const matchesSearch = ex.name.toLowerCase().includes(librarySearch.toLowerCase()) ||
-                         ex.muscleGroup.toLowerCase().includes(librarySearch.toLowerCase());
-    const matchesFilter = libraryFilter === 'all' || ex.muscleGroup === libraryFilter;
+    const matchesSearch = normalizeText(ex.name).includes(normalizeText(librarySearch)) ||
+                         normalizeText(ex.muscleGroup).includes(normalizeText(librarySearch));
+    const matchesFilter = libraryFilter === 'all' ||
+      normalizeText(ex.muscleGroup) === normalizeText(libraryFilter);
     return matchesSearch && matchesFilter;
   });
 
   const filteredCustomExercises = customExercises.filter(ex => {
-    const matchesSearch = ex.name.toLowerCase().includes(librarySearch.toLowerCase()) ||
-                         (ex.muscleGroup && ex.muscleGroup.toLowerCase().includes(librarySearch.toLowerCase()));
-    const matchesFilter = libraryFilter === 'all' || ex.muscleGroup === libraryFilter;
+    const muscleGroup = ex.muscleGroup || '';
+    const matchesSearch = normalizeText(ex.name).includes(normalizeText(librarySearch)) ||
+                         normalizeText(muscleGroup).includes(normalizeText(librarySearch));
+    const matchesFilter = libraryFilter === 'all' ||
+      normalizeText(muscleGroup) === normalizeText(libraryFilter);
     return matchesSearch && matchesFilter;
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!formData.name.trim()) {
       toast.error('Digite um nome para o template');
       return;
     }
-    
+
     const hasExercises = workoutDays.some(day => day.exercises.length > 0);
     if (!hasExercises) {
       toast.error('Adicione pelo menos um exercício');
       return;
     }
 
-    // Flatten all exercises for backward compatibility
+    if (!user?.uid) {
+      toast.error('Você precisa estar autenticado para cadastrar templates.');
+      return;
+    }
+
     const allExercises = workoutDays.flatMap(day => day.exercises);
 
-    const newTemplate: WorkoutTemplate = {
-      id: Date.now().toString(),
-      name: formData.name,
-      description: formData.description,
-      category: formData.category,
-      difficulty: formData.difficulty,
-      duration: formData.duration,
-      isPublic: formData.isPublic,
-      exercises: allExercises,
-      workoutDays: workoutDays,
-      teacherId: user?.uid || 'demo',
-      createdAt: new Date().toISOString(),
-      timesUsed: 0
-    };
+    try {
+      setSaving(true);
+      const createdTemplate = await createTemplate(user.uid, {
+        name: formData.name,
+        description: formData.description,
+        category: formData.category,
+        difficulty: formData.difficulty,
+        duration: formData.duration,
+        isPublic: formData.isPublic,
+        exercises: allExercises,
+        workoutDays,
+        timesUsed: 0,
+      });
 
-    // Salvar no localStorage
-    const saved = safeStorage.getItem('workout-templates');
-    const templates = saved ? JSON.parse(saved) : [];
-    templates.push(newTemplate);
-    safeStorage.setItem('workout-templates', JSON.stringify(templates));
+      try {
+        const cached = safeStorage.getItem('workout-templates');
+        const templates = cached ? JSON.parse(cached) : [];
+        templates.push(createdTemplate);
+        safeStorage.setItem('workout-templates', JSON.stringify(templates));
+      } catch (cacheError) {
+        console.warn('Não foi possível atualizar cache local de templates:', cacheError);
+      }
 
-    toast.success('Template criado com sucesso!');
-    router.push('/teacher/templates');
+      toast.success('Template criado com sucesso!');
+      router.push('/teacher/templates');
+    } catch (error: any) {
+      console.error('Erro ao criar template:', error);
+      toast.error(error?.message || 'Não foi possível salvar o template.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const currentDay = workoutDays[currentDayIndex];
@@ -565,10 +588,11 @@ export default function NewTemplatePage() {
           <div className="flex gap-4">
             <button
               type="submit"
-              className="btn-primary flex-1"
+              className="btn-primary flex-1 disabled:opacity-60 disabled:cursor-not-allowed"
+              disabled={saving}
             >
               <FiSave className="w-5 h-5" />
-              Salvar Template
+              {saving ? 'Salvando...' : 'Salvar Template'}
             </button>
             <button
               type="button"

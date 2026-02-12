@@ -1,9 +1,10 @@
 "use client";
-import { safeStorage } from '@/lib/storage';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthProvider';
 import DashboardLayout from '@/components/DashboardLayout';
+import { supabase } from '@/lib/supabase';
+import { fetchStudents } from '@/lib/members';
 import type { User } from '@/types/index';
 import { 
   FiUser, 
@@ -37,50 +38,62 @@ export default function TeacherAssessmentsPage() {
   const [students, setStudents] = useState<User[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'recent' | 'pending'>('all');
+  const [loadingAssessments, setLoadingAssessments] = useState(false);
 
   useEffect(() => {
-    // Load students from localStorage
-    const savedStudents = JSON.parse(safeStorage.getItem('all-students') || '[]');
-    setStudents(savedStudents);
+    if (!user?.uid) return;
 
-    // Mock data - em produção viria do backend
-    const mockAssessments: PhysicalAssessment[] = [
-      {
-        id: '1',
-        studentId: '1',
-        studentName: 'João Silva',
-        date: '2025-11-28',
-        weight: 75.5,
-        height: 175,
-        bmi: 24.6,
-        bodyFatPercentage: 12.5,
-        lastAssessmentDate: '2025-10-28'
-      },
-      {
-        id: '2',
-        studentId: '2',
-        studentName: 'Maria Santos',
-        date: '2025-11-25',
-        weight: 62.0,
-        height: 165,
-        bmi: 22.8,
-        bodyFatPercentage: 18.2,
-        lastAssessmentDate: '2025-09-25'
-      },
-      {
-        id: '3',
-        studentId: '3',
-        studentName: 'Pedro Costa',
-        date: '2025-10-15',
-        weight: 80.2,
-        height: 180,
-        bmi: 24.7,
-        bodyFatPercentage: 15.8
+    const loadAssessments = async () => {
+      try {
+        setLoadingAssessments(true);
+
+        const [studentsData, assessmentResponse] = await Promise.all([
+          fetchStudents(),
+          supabase
+            .from('assessments')
+            .select('*')
+            .eq('teacher_id', user.uid)
+            .order('date', { ascending: false })
+        ]);
+
+        const { data: rows, error } = assessmentResponse;
+        if (error) {
+          throw error;
+        }
+
+        setStudents(studentsData);
+
+        const mapped: PhysicalAssessment[] = (rows ?? []).map((row) => {
+          const measurements = row.measurements ?? {};
+          const weight = measurements.weight ?? 0;
+          const height = measurements.height ?? 0;
+          const bmi = measurements.bmi ?? (height ? Number((weight / ((height / 100) ** 2)).toFixed(1)) : 0);
+          const student = studentsData.find(s => s.uid === row.student_id);
+
+          return {
+            id: row.id,
+            studentId: row.student_id,
+            studentName: student?.name || 'Aluno',
+            date: row.date,
+            weight,
+            height,
+            bmi,
+            bodyFatPercentage: measurements.bodyFatPercentage,
+            lastAssessmentDate: row.date
+          };
+        });
+
+        setAssessments(mapped);
+      } catch (error) {
+        console.error('Erro ao carregar avaliações:', error);
+        setAssessments([]);
+      } finally {
+        setLoadingAssessments(false);
       }
-    ];
+    };
 
-    setAssessments(mockAssessments);
-  }, []);
+    void loadAssessments();
+  }, [user?.uid]);
 
   const calculateDaysSinceLastAssessment = (date: string) => {
     const assessmentDate = new Date(date);
@@ -120,6 +133,9 @@ export default function TeacherAssessmentsPage() {
           <div>
             <h2 className="text-3xl font-bold text-white">Avaliações Físicas</h2>
             <p className="text-gray-400 mt-1">Gerencie e acompanhe as avaliações dos seus alunos</p>
+            {loadingAssessments && (
+              <p className="text-xs text-gray-500 mt-2">Atualizando avaliações...</p>
+            )}
           </div>
           
           <Link

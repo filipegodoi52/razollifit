@@ -1,5 +1,5 @@
 "use client";
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthProvider';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -7,7 +7,6 @@ import Image from 'next/image';
 import { 
   FaDumbbell, 
   FaUser, 
-  FaComments, 
   FaSignOutAlt, 
   FaCalendarAlt, 
   FaChartBar,
@@ -24,6 +23,7 @@ interface DashboardLayoutProps {
 export default function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -34,6 +34,7 @@ export default function DashboardLayout({ children, userRole }: DashboardLayoutP
   const handleSignOut = async () => {
     try {
       logout();
+      setIsSidebarOpen(false);
       toast.success('Logout realizado com sucesso');
       router.push('/');
     } catch {
@@ -57,25 +58,55 @@ export default function DashboardLayout({ children, userRole }: DashboardLayoutP
     { href: '/teacher/exercises', icon: FaDumbbell, label: 'Exercícios' },
     { href: '/teacher/workouts', icon: FaDumbbell, label: 'Treinos' },
     { href: '/teacher/templates', icon: FiClipboard, label: 'Templates' },
-    { href: '/teacher/assessments', icon: FiClipboard, label: 'Avaliações' },
-    { href: '/messages', icon: FaComments, label: 'Mensagens' }
+    { href: '/teacher/assessments', icon: FiClipboard, label: 'Avaliações' }
   ];
 
   const studentNavItems = [
     { href: '/student', icon: FaDumbbell, label: 'Meu Treino' },
-    { href: '/messages', icon: FaComments, label: 'Mensagens' },
     { href: '/student/progress', icon: FaChartBar, label: 'Progresso' },
     { href: '/student/assessments', icon: FiClipboard, label: 'Avaliações' },
-    { href: '/student/calendar', icon: FaCalendarAlt, label: 'Agenda' },
     { href: '/student/profile', icon: FaUser, label: 'Perfil' }
   ];
 
   const navItems = role === 'teacher' ? teacherNavItems : studentNavItems;
 
   return (
-    <div className="min-h-screen bg-gymDark flex">
+    <div className="min-h-screen bg-gymDark flex flex-col lg:flex-row">
+      {/* Mobile Top Bar */}
+      <div className="lg:hidden flex items-center justify-between px-4 py-3 bg-black border-b border-gymGray-600">
+        <button
+          onClick={() => setIsSidebarOpen(true)}
+          className="text-gray-200 hover:text-white transition"
+          aria-label="Abrir menu"
+        >
+          <span className="text-2xl">☰</span>
+        </button>
+        <Image 
+          src="/Diego Razolli Fit.png" 
+          alt="Razolli Fit" 
+          width={140} 
+          height={48}
+          className="object-contain"
+          priority
+        />
+        <div className="w-8" aria-hidden="true" />
+      </div>
+
+      {/* Mobile Overlay */}
+      {isSidebarOpen && (
+        <button
+          className="fixed inset-0 bg-black/60 z-30 lg:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+          aria-label="Fechar menu"
+        />
+      )}
+
       {/* Sidebar */}
-      <div className="w-64 bg-gymGray p-4 flex flex-col">
+      <div
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-black lg:bg-gymGray p-4 flex flex-col transform transition-transform duration-300 lg:static lg:translate-x-0 ${
+          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
         <div className="text-center mb-8">
           <div className="flex justify-center mb-3">
             <Image 
@@ -101,6 +132,7 @@ export default function DashboardLayout({ children, userRole }: DashboardLayoutP
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    onClick={() => setIsSidebarOpen(false)}
                     className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-700 transition text-gray-300 hover:text-white"
                   >
                     <Icon className="w-5 h-5" />
@@ -122,7 +154,7 @@ export default function DashboardLayout({ children, userRole }: DashboardLayoutP
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 p-6 overflow-auto">
+      <div className="flex-1 p-4 lg:p-6 overflow-auto">
         {children}
       </div>
     </div>

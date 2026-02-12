@@ -142,18 +142,6 @@ export default function LoginPage() {
           </form>
 
         </div>
-
-        <div className="mt-8 bg-gradient-to-br from-gymGray-800/60 to-gymGray-700/60 backdrop-blur-sm rounded-2xl border border-gymGray-600/20 p-6">
-          <div className="flex items-center justify-center mb-3">
-            <FiZap className="w-5 h-5 text-lime-400 mr-2" />
-            <span className="text-lime-400 font-bold">Acesso rápido</span>
-          </div>
-          <p className="text-sm text-gray-300 text-center">
-            Professor padrão:
-            <br />
-            <span className="font-semibold text-white">diego@razollifit.com</span> · Senha <span className="font-semibold text-white">123456</span>
-          </p>
-        </div>
       </div>
     </div>
   );

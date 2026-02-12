@@ -1,30 +1,63 @@
 "use client";
-import { safeStorage } from '@/lib/storage';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Workout, User } from '../../../types';
 import DashboardLayout from '@/components/DashboardLayout';
+import { fetchWorkoutsByTeacher } from '@/lib/workouts';
+import { fetchStudents } from '@/lib/members';
+import { useAuth } from '@/context/AuthProvider';
+import { safeStorage } from '@/lib/storage';
+import { toast } from 'react-hot-toast';
 
 export default function TeacherWorkouts() {
+  const { user } = useAuth();
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [students, setStudents] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const workoutsByStudent = workouts.reduce<Record<string, Workout[]>>((acc, workout) => {
+    const key = workout.studentId ?? 'unassigned';
+    if (!acc[key]) {
+      acc[key] = [];
+    }
+    acc[key].push(workout);
+    return acc;
+  }, {});
+
+  const loadWorkouts = useCallback(async () => {
+    if (!user?.uid) return;
     setLoading(true);
     try {
-      const savedWorkouts = JSON.parse(safeStorage.getItem('teacher-workouts') || '[]');
-      const savedStudents = JSON.parse(safeStorage.getItem('all-students') || '[]');
-      setWorkouts(savedWorkouts);
-      setStudents(savedStudents);
-    } catch (e) {
-      console.error('Erro carregando treinos locais', e);
-      setWorkouts([]);
-      setStudents([]);
+      const [remoteWorkouts, remoteStudents] = await Promise.all([
+        fetchWorkoutsByTeacher(user.uid),
+        fetchStudents()
+      ]);
+
+      setWorkouts(remoteWorkouts);
+      setStudents(remoteStudents);
+
+      safeStorage.setItem('teacher-workouts', JSON.stringify(remoteWorkouts));
+      safeStorage.setItem('all-students', JSON.stringify(remoteStudents));
+    } catch (error) {
+      console.error('Erro ao carregar treinos:', error);
+      toast.error('Não foi possível carregar os treinos. Exibindo dados em cache.');
+
+      try {
+        const cachedWorkouts = JSON.parse(safeStorage.getItem('teacher-workouts') || '[]');
+        const cachedStudents = JSON.parse(safeStorage.getItem('all-students') || '[]');
+        setWorkouts(cachedWorkouts);
+        setStudents(cachedStudents);
+      } catch (cacheError) {
+        console.error('Erro ao carregar treinos do cache:', cacheError);
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.uid]);
+
+  useEffect(() => {
+    void loadWorkouts();
+  }, [loadWorkouts]);
 
   return (
     <DashboardLayout userRole="teacher">
@@ -37,28 +70,35 @@ export default function TeacherWorkouts() {
         {loading ? (
           <div>Carregando treinos...</div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {workouts.map(w => (
-              <div key={w.id} className="card">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <div className="font-semibold text-lg">{(w as any).name || (w as any).title}</div>
-                    <div className="text-sm text-gray-400">
-                      Alvos: {w.assignedMemberIds && w.assignedMemberIds.length > 0 ? (
-                        w.assignedMemberIds.map((id: string) => {
-                          const s = students.find(st => st.uid === id);
-                          return s ? s.name : id;
-                        }).join(', ')
-                      ) : w.studentId ? w.studentId : 'Não atribuído'}
+          <div className="space-y-4">
+            {Object.entries(workoutsByStudent).map(([studentId, studentWorkouts]) => {
+              const studentName = studentId === 'unassigned'
+                ? 'Não atribuído'
+                : (students.find(st => st.uid === studentId)?.name ?? studentId);
+
+              return (
+                <div key={studentId} className="card">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-lg">{studentName}</div>
+                      <div className="text-sm text-gray-400">{studentWorkouts.length} treino(s)</div>
                     </div>
-                    <div className="text-sm text-gray-500 mt-2">{w.description}</div>
                   </div>
-                  <div>
-                    <Link href={`/teacher/workouts/${w.id}`} className="px-3 py-1 bg-gray-700 rounded text-sm">Abrir</Link>
+
+                  <div className="mt-4 space-y-3">
+                    {studentWorkouts.map(workout => (
+                      <div key={workout.id} className="flex items-center justify-between p-3 bg-gray-800 rounded">
+                        <div>
+                          <div className="font-medium">{workout.title}</div>
+                          <div className="text-sm text-gray-500">{workout.description}</div>
+                        </div>
+                        <Link href={`/teacher/workouts/${workout.id}`} className="px-3 py-1 bg-gray-700 rounded text-sm">Abrir</Link>
+                      </div>
+                    ))}
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

@@ -43,6 +43,51 @@ export interface Workout {
   assignedMemberIds?: string[];
 }
 
+const normalizeText = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+type CustomExercise = {
+  id: string;
+  name: string;
+  muscleGroup?: string;
+  equipment?: string;
+  difficulty?: 'beginner' | 'intermediate' | 'advanced' | 'iniciante' | 'intermediario' | 'avancado';
+  notes?: string;
+  videoUrl?: string;
+  isCustom?: boolean;
+};
+
+const mapCustomDifficulty = (
+  difficulty?: CustomExercise['difficulty']
+): Exercise['difficulty'] => {
+  switch (difficulty) {
+    case 'beginner':
+      return 'iniciante';
+    case 'advanced':
+      return 'avancado';
+    case 'intermediate':
+      return 'intermediario';
+    case 'iniciante':
+    case 'intermediario':
+    case 'avancado':
+      return difficulty;
+    default:
+      return 'intermediario';
+  }
+};
+
+const mapCustomEquipment = (equipment?: string): Exercise['equipment'] => {
+  const normalized = normalizeText(equipment || '');
+  if (normalized.includes('maquina')) return 'maquina';
+  if (normalized.includes('cabo') || normalized.includes('polia')) return 'cabo';
+  if (normalized.includes('corporal') || normalized.includes('trx')) return 'peso_corporal';
+  if (normalized.includes('elastico') || normalized.includes('elastico') || normalized.includes('banda')) return 'elastico';
+  return 'peso_livre';
+};
+
 interface WorkoutBuilderProps {
   onSave: (workout: Omit<Workout, 'id' | 'createdAt'> & { assignedMemberIds?: string[] }) => void;
   onCancel: () => void;
@@ -67,6 +112,7 @@ export default function WorkoutBuilder({ onSave, onCancel, initialWorkout }: Wor
   const [selectedMuscleGroups, setSelectedMuscleGroups] = useState<string[]>(initialWorkout?.muscleGroups || []);
   const [selectedExercises, setSelectedExercises] = useState<WorkoutExercise[]>(initialWorkout?.exercises || []);
   const [availableExercises, setAvailableExercises] = useState<Exercise[]>([]);
+  const [customExercises, setCustomExercises] = useState<CustomExercise[]>([]);
   const [difficulty, setDifficulty] = useState<Workout['difficulty']>(initialWorkout?.difficulty || 'iniciante');
   const [estimatedDuration, setEstimatedDuration] = useState(initialWorkout?.duration || 45);
   const [showExerciseDetails, setShowExerciseDetails] = useState<string | null>(null);
@@ -76,6 +122,33 @@ export default function WorkoutBuilder({ onSave, onCancel, initialWorkout }: Wor
   const [loadingStudents, setLoadingStudents] = useState(true);
 
   useEffect(() => {
+    const loadCustomExercises = () => {
+      try {
+        const saved = safeStorage.getItem('custom-exercises');
+        setCustomExercises(saved ? JSON.parse(saved) : []);
+      } catch (error) {
+        console.warn('Não foi possível ler exercícios personalizados:', error);
+        setCustomExercises([]);
+      }
+    };
+
+    loadCustomExercises();
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === 'custom-exercises') {
+        loadCustomExercises();
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadCustomExercises();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    document.addEventListener('visibilitychange', handleVisibility);
+
     const cachedStudents = safeStorage.getItem('all-students');
     if (cachedStudents) {
       try {
@@ -111,45 +184,44 @@ export default function WorkoutBuilder({ onSave, onCancel, initialWorkout }: Wor
 
     return () => {
       isMounted = false;
+      window.removeEventListener('storage', handleStorage);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
 
   // Atualizar exercícios disponíveis quando grupos musculares mudam
   useEffect(() => {
     if (selectedMuscleGroups.length > 0) {
-      // Carregar exercícios padrão
       const exercises = getExercisesByMuscleGroups(selectedMuscleGroups);
-      
-      // Carregar exercícios personalizados do professor
-      const customExercises = JSON.parse(safeStorage.getItem('custom-exercises') || '[]');
-      
-      // Filtrar exercícios personalizados pelo grupo muscular selecionado
-      const filteredCustom = customExercises.filter((ex: any) => 
-        selectedMuscleGroups.some(group => 
-          ex.muscleGroup?.toLowerCase().includes(group.toLowerCase()) ||
-          group.toLowerCase().includes(ex.muscleGroup?.toLowerCase() || '')
-        )
+
+      const filteredCustom = customExercises.filter((ex) =>
+        selectedMuscleGroups.some(group => {
+          const normalizedGroup = normalizeText(group);
+          const normalizedMuscle = normalizeText(ex.muscleGroup || '');
+          return normalizedMuscle.includes(normalizedGroup) || normalizedGroup.includes(normalizedMuscle);
+        })
       );
-      
-      // Combinar exercícios padrão com personalizados
-      const allExercises = [...exercises, ...filteredCustom.map((ex: any) => ({
+
+      const allExercises = [...exercises, ...filteredCustom.map((ex) => ({
         id: ex.id,
         name: ex.name,
         muscleGroup: ex.muscleGroup || 'Outro',
-        difficulty: ex.difficulty || 'intermediario',
-        equipment: ex.equipment || 'livre',
+        difficulty: mapCustomDifficulty(ex.difficulty),
+        equipment: mapCustomEquipment(ex.equipment),
         description: ex.notes || 'Exercício personalizado',
         instructions: ex.notes ? [ex.notes] : ['Exercício criado pelo professor'],
         tips: ex.videoUrl ? [`Vídeo: ${ex.videoUrl}`] : [],
+        commonMistakes: [],
         videoUrl: ex.videoUrl,
+        variations: [],
         isCustom: true
       }))];
-      
+
       setAvailableExercises(allExercises);
     } else {
       setAvailableExercises([]);
     }
-  }, [selectedMuscleGroups]);
+  }, [selectedMuscleGroups, customExercises]);
 
   // Calcular duração estimada baseada nos exercícios
   useEffect(() => {

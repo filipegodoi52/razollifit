@@ -105,6 +105,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       console.log('🔐 Tentando login com:', email);
       
+      // 🔥 MODO LOCAL - Bypass temporário enquanto Supabase está fora
+      const isDev = process.env.NODE_ENV === 'development';
+      const localUsers = [
+        { email: 'teste@teste.com', password: '123456', role: 'teacher' as const, name: 'Professor Teste' },
+        { email: 'aluno@teste.com', password: '123456', role: 'student' as const, name: 'Aluno Teste' },
+        { email: 'diego@razollifit.com', password: '123456', role: 'teacher' as const, name: 'Diego Razolli' },
+      ];
+      
+      const localUser = localUsers.find(u => u.email === email && u.password === password);
+      
+      if (isDev && localUser) {
+        console.log('✅ Login local bem-sucedido (modo offline)');
+        const appUser: AppUser = {
+          uid: `local-${localUser.role}-${Date.now()}`,
+          email: localUser.email,
+          role: localUser.role,
+          displayName: localUser.name,
+          name: localUser.name,
+          photoURL: null
+        };
+        
+        setUser(appUser);
+        setLoading(false);
+        return appUser;
+      }
+      
+      // Tentar Supabase normalmente
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,

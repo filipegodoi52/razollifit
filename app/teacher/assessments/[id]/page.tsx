@@ -1,9 +1,10 @@
 "use client";
-import { safeStorage } from '@/lib/storage';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/DashboardLayout';
 import type { User } from '@/types/index';
+import { supabase } from '@/lib/supabase';
+import { fetchStudentById } from '@/lib/members';
 import Link from 'next/link';
 import { 
   FiUser, 
@@ -52,71 +53,97 @@ export default function AssessmentDetailsPage() {
   const router = useRouter();
   const [assessment, setAssessment] = useState<AssessmentData | null>(null);
   const [previousAssessment, setPreviousAssessment] = useState<AssessmentData | null>(null);
-  const [students, setStudents] = useState<User[]>([]);
+  const [student, setStudent] = useState<User | null>(null);
 
   useEffect(() => {
-    // Load students from localStorage
-    const savedStudents = JSON.parse(safeStorage.getItem('all-students') || '[]');
-    setStudents(savedStudents);
+    const loadAssessment = async () => {
+      try {
+        const { data: row, error } = await supabase
+          .from('assessments')
+          .select('*')
+          .eq('id', params.id)
+          .single();
 
-    // Mock data - em produção viria do backend
-    const mockAssessment: AssessmentData = {
-      id: params.id as string,
-      studentId: '1',
-      studentName: 'João Silva',
-      teacherId: 'teacher-1',
-      date: '2025-11-28',
-      measurements: {
-        weight: 75.5,
-        height: 175,
-        bodyFatPercentage: 12.5,
-        muscleMassPercentage: 42.8,
-        bmi: 24.6,
-        waist: 85,
-        chest: 98,
-        arm: 35,
-        thigh: 58,
-        hip: 95,
-        neck: 38
-      },
-      objectives: [
-        'Ganho de massa muscular',
-        'Redução do percentual de gordura',
-        'Melhoria do condicionamento físico'
-      ],
-      observations: 'Aluno apresenta boa disposição para treinar. Recomendo aumentar a carga nos exercícios compostos e incluir mais exercícios isolados para braços. Atenção à postura durante os exercícios.',
-      nextAssessmentDate: '2025-12-28'
+        if (error) {
+          throw error;
+        }
+
+        const measurements = row.measurements ?? {};
+        const mapped: AssessmentData = {
+          id: row.id,
+          studentId: row.student_id,
+          studentName: '',
+          teacherId: row.teacher_id,
+          date: row.date,
+          measurements: {
+            weight: measurements.weight ?? 0,
+            height: measurements.height ?? 0,
+            bodyFatPercentage: measurements.bodyFatPercentage,
+            muscleMassPercentage: measurements.muscleMassPercentage,
+            bmi: measurements.bmi ?? 0,
+            waist: measurements.waist ?? 0,
+            chest: measurements.chest ?? 0,
+            arm: measurements.arm ?? 0,
+            thigh: measurements.thigh ?? 0,
+            hip: measurements.hip,
+            neck: measurements.neck
+          },
+          objectives: row.objectives ?? [],
+          observations: row.observations ?? '',
+          nextAssessmentDate: row.next_assessment_date ?? undefined
+        };
+
+        const studentInfo = await fetchStudentById(row.student_id);
+        setStudent(studentInfo);
+        mapped.studentName = studentInfo?.name || 'Aluno';
+
+        const { data: previousRows, error: previousError } = await supabase
+          .from('assessments')
+          .select('*')
+          .eq('student_id', row.student_id)
+          .lt('date', row.date)
+          .order('date', { ascending: false })
+          .limit(1);
+
+        if (previousError) {
+          throw previousError;
+        }
+
+        const previousRow = previousRows?.[0];
+        const previousMapped: AssessmentData | null = previousRow ? {
+          id: previousRow.id,
+          studentId: previousRow.student_id,
+          studentName: studentInfo?.name || 'Aluno',
+          teacherId: previousRow.teacher_id,
+          date: previousRow.date,
+          measurements: {
+            weight: previousRow.measurements?.weight ?? 0,
+            height: previousRow.measurements?.height ?? 0,
+            bodyFatPercentage: previousRow.measurements?.bodyFatPercentage,
+            muscleMassPercentage: previousRow.measurements?.muscleMassPercentage,
+            bmi: previousRow.measurements?.bmi ?? 0,
+            waist: previousRow.measurements?.waist ?? 0,
+            chest: previousRow.measurements?.chest ?? 0,
+            arm: previousRow.measurements?.arm ?? 0,
+            thigh: previousRow.measurements?.thigh ?? 0,
+            hip: previousRow.measurements?.hip,
+            neck: previousRow.measurements?.neck
+          },
+          objectives: previousRow.objectives ?? [],
+          observations: previousRow.observations ?? '',
+          nextAssessmentDate: previousRow.next_assessment_date ?? undefined
+        } : null;
+
+        setAssessment(mapped);
+        setPreviousAssessment(previousMapped);
+      } catch (error) {
+        console.error('Erro ao carregar avaliação:', error);
+        setAssessment(null);
+        setPreviousAssessment(null);
+      }
     };
 
-    const mockPreviousAssessment: AssessmentData = {
-      id: 'prev-1',
-      studentId: '1',
-      studentName: 'João Silva',
-      teacherId: 'teacher-1',
-      date: '2025-10-28',
-      measurements: {
-        weight: 73.2,
-        height: 175,
-        bodyFatPercentage: 14.8,
-        muscleMassPercentage: 40.5,
-        bmi: 23.9,
-        waist: 87,
-        chest: 96,
-        arm: 33,
-        thigh: 56,
-        hip: 97,
-        neck: 37
-      },
-      objectives: [
-        'Ganho de massa muscular',
-        'Redução do percentual de gordura'
-      ],
-      observations: 'Primeira avaliação. Aluno iniciante com bom potencial.',
-      nextAssessmentDate: '2025-11-28'
-    };
-
-    setAssessment(mockAssessment);
-    setPreviousAssessment(mockPreviousAssessment);
+    void loadAssessment();
   }, [params.id]);
 
   const getBMICategory = (bmi: number) => {
@@ -326,7 +353,7 @@ export default function AssessmentDetailsPage() {
                 </div>
                 <h4 className="text-white font-semibold">{assessment.studentName}</h4>
                 <p className="text-gray-400 text-sm">
-                  {students.find(s => s.uid === assessment.studentId)?.email}
+                  {student?.email}
                 </p>
               </div>
 

@@ -1,3 +1,4 @@
+import type { PostgrestError } from '@supabase/supabase-js';
 import type { WorkoutTemplate } from '../types';
 import { supabase, type Database } from './supabase';
 
@@ -76,6 +77,28 @@ export async function fetchTemplatesByTeacher(teacherId: string): Promise<Workou
   }
 
   return (data ?? []).map(mapTemplateRowToWorkoutTemplate);
+}
+
+export async function fetchTemplateById(id: string): Promise<WorkoutTemplate | null> {
+  const { data, error } = await supabase
+    .from('templates')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) {
+    const typed = error as PostgrestError;
+    if (typed.code === 'PGRST116') {
+      return null;
+    }
+    throw error;
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  return mapTemplateRowToWorkoutTemplate(data);
 }
 
 const serializeTemplateContent = (template: WorkoutTemplate) => ({

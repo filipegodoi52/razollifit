@@ -155,6 +155,34 @@ CREATE POLICY "Professores podem criar templates"
 CREATE POLICY "Professores podem atualizar seus templates"
   ON templates FOR UPDATE
   USING (teacher_id = auth.uid()::uuid);
+
+### 3.5. Criar tabela `workout_history`
+
+```sql
+CREATE TABLE workout_history (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  student_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  workout_id UUID REFERENCES workouts(id) ON DELETE SET NULL,
+  workout_title TEXT NOT NULL,
+  completed_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  duration_ms INTEGER NOT NULL,
+  weights_snapshot JSONB NOT NULL DEFAULT '[]',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX idx_workout_history_student ON workout_history(student_id);
+CREATE INDEX idx_workout_history_completed ON workout_history(completed_at);
+
+ALTER TABLE workout_history ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Alunos podem ver seu próprio histórico"
+  ON workout_history FOR SELECT
+  USING (student_id = auth.uid()::uuid);
+
+CREATE POLICY "Alunos podem inserir seu histórico"
+  ON workout_history FOR INSERT
+  WITH CHECK (student_id = auth.uid()::uuid);
+```
 ```
 
 ## 4. Configurar autenticação

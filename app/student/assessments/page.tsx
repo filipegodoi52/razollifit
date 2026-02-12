@@ -2,31 +2,32 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthProvider';
 import DashboardLayout from '@/components/DashboardLayout';
+import { supabase } from '@/lib/supabase';
 import { 
   FiTrendingUp, 
   FiCalendar, 
   FiTarget, 
   FiActivity, 
-  FiUser,
   FiBarChart,
-  FiInfo,
-  FiEye
+  FiInfo
 } from 'react-icons/fi';
 
 interface StudentAssessment {
   id: string;
+  studentId: string;
+  teacherId: string;
+  teacherName?: string;
   date: string;
-  teacherName: string;
   measurements: {
     weight: number;
     height: number;
     bodyFatPercentage?: number;
     muscleMassPercentage?: number;
     bmi: number;
-    waist: number;
-    chest: number;
-    arm: number;
-    thigh: number;
+    waist?: number;
+    chest?: number;
+    arm?: number;
+    thigh?: number;
     hip?: number;
     neck?: number;
   };
@@ -41,84 +42,67 @@ export default function StudentAssessmentsPage() {
   const [selectedAssessment, setSelectedAssessment] = useState<StudentAssessment | null>(null);
 
   useEffect(() => {
-    // Mock data - em produção viria do backend
-    const mockAssessments: StudentAssessment[] = [
-      {
-        id: '1',
-        date: '2025-11-28',
-        teacherName: 'Prof. Carlos Silva',
-        measurements: {
-          weight: 75.5,
-          height: 175,
-          bodyFatPercentage: 12.5,
-          muscleMassPercentage: 42.8,
-          bmi: 24.6,
-          waist: 85,
-          chest: 98,
-          arm: 35,
-          thigh: 58,
-          hip: 95,
-          neck: 38
-        },
-        objectives: [
-          'Ganho de massa muscular',
-          'Redução do percentual de gordura',
-          'Melhoria do condicionamento físico'
-        ],
-        observations: 'Ótima evolução nas medidas de braço e peito. Continue com o foco nos exercícios compostos.',
-        nextAssessmentDate: '2025-12-28'
-      },
-      {
-        id: '2',
-        date: '2025-10-28',
-        teacherName: 'Prof. Carlos Silva',
-        measurements: {
-          weight: 73.2,
-          height: 175,
-          bodyFatPercentage: 14.8,
-          muscleMassPercentage: 40.5,
-          bmi: 23.9,
-          waist: 87,
-          chest: 96,
-          arm: 33,
-          thigh: 56,
-          hip: 97,
-          neck: 37
-        },
-        objectives: [
-          'Ganho de massa muscular',
-          'Redução do percentual de gordura'
-        ],
-        observations: 'Primeira avaliação. Foco inicial em adaptação aos exercícios.',
-      },
-      {
-        id: '3',
-        date: '2025-09-28',
-        teacherName: 'Prof. Carlos Silva',
-        measurements: {
-          weight: 71.8,
-          height: 175,
-          bodyFatPercentage: 16.2,
-          muscleMassPercentage: 38.8,
-          bmi: 23.5,
-          waist: 89,
-          chest: 94,
-          arm: 31,
-          thigh: 54,
-          hip: 99,
-          neck: 36
-        },
-        objectives: [
-          'Ganho de massa muscular',
-          'Redução do percentual de gordura'
-        ],
-        observations: 'Avaliação inicial. Aluno iniciante com bom potencial.',
-      }
-    ];
+    if (!user?.uid) return;
 
-    setAssessments(mockAssessments);
-    setSelectedAssessment(mockAssessments[0]);
-  }, []);
+    const loadAssessments = async () => {
+      try {
+        const { data: rows, error } = await supabase
+          .from('assessments')
+          .select('*')
+          .eq('student_id', user.uid)
+          .order('date', { ascending: false });
+
+        if (error) {
+          throw error;
+        }
+
+        const filtered: StudentAssessment[] = (rows ?? []).map((row) => ({
+          id: row.id,
+          studentId: row.student_id,
+          teacherId: row.teacher_id,
+          date: row.date,
+          measurements: row.measurements ?? {},
+          objectives: row.objectives ?? [],
+          observations: row.observations ?? '',
+          nextAssessmentDate: row.next_assessment_date ?? undefined
+        }));
+
+        if (filtered.length === 0) {
+          setAssessments([]);
+          setSelectedAssessment(null);
+          return;
+        }
+
+        const teacherIds = Array.from(new Set(filtered.map(item => item.teacherId).filter(Boolean)));
+        let teacherNameMap = new Map<string, string>();
+
+        if (teacherIds.length > 0) {
+          const { data, error } = await supabase
+            .from('users')
+            .select('id, name')
+            .in('id', teacherIds);
+
+          if (!error && data) {
+            teacherNameMap = new Map(data.map((row) => [row.id, row.name]));
+          }
+        }
+
+        const enriched = filtered.map(item => ({
+          ...item,
+          teacherName: teacherNameMap.get(item.teacherId)
+        }));
+
+        setAssessments(enriched);
+        setSelectedAssessment(enriched[0] ?? null);
+      } catch (error) {
+        console.error('Erro ao carregar avaliações:', error);
+        setAssessments([]);
+        setSelectedAssessment(null);
+      }
+    };
+
+    void loadAssessments();
+  }, [user?.uid]);
 
   const getBMICategory = (bmi: number) => {
     if (bmi < 18.5) return { label: 'Abaixo do peso', color: 'text-blue-400' };
@@ -281,7 +265,7 @@ export default function StudentAssessmentsPage() {
                     {new Date(assessment.date).toLocaleDateString('pt-BR')}
                   </div>
                   <div className="text-sm text-gray-400">
-                    {assessment.teacherName}
+                    {assessment.teacherName || 'Professor'}
                   </div>
                   <div className="text-xs text-gray-500 mt-2">
                     {assessment.measurements.weight}kg • IMC {assessment.measurements.bmi}
@@ -301,7 +285,7 @@ export default function StudentAssessmentsPage() {
                     <FiActivity className="w-5 h-5 text-lime-400" />
                     Avaliação de {new Date(selectedAssessment.date).toLocaleDateString('pt-BR')}
                   </h3>
-                  <span className="text-gray-400">{selectedAssessment.teacherName}</span>
+                  <span className="text-gray-400">{selectedAssessment.teacherName || 'Professor'}</span>
                 </div>
                 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">

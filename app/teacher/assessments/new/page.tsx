@@ -1,10 +1,11 @@
 "use client";
-import { safeStorage } from '@/lib/storage';
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthProvider';
 import DashboardLayout from '@/components/DashboardLayout';
 import type { User } from '@/types/index';
+import { fetchStudents } from '@/lib/members';
+import { supabase } from '@/lib/supabase';
 import { toast } from 'react-hot-toast';
 import { 
   FiUser, 
@@ -78,9 +79,17 @@ function NewAssessmentContent() {
   const [students, setStudents] = useState<User[]>([]);
   
   useEffect(() => {
-    // Load students from localStorage
-    const savedStudents = JSON.parse(safeStorage.getItem('all-students') || '[]');
-    setStudents(savedStudents);
+    const loadStudents = async () => {
+      try {
+        const data = await fetchStudents();
+        setStudents(data);
+      } catch (error) {
+        console.error('Erro ao carregar alunos:', error);
+        setStudents([]);
+      }
+    };
+
+    void loadStudents();
   }, []);
   
   const [formData, setFormData] = useState<AssessmentForm>({
@@ -286,16 +295,35 @@ function NewAssessmentContent() {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!formData.studentId || !formData.weight || !formData.height) {
       toast.error('Preencha os campos obrigatórios');
       return;
     }
 
-    const assessment = {
-      id: Date.now().toString(),
-      studentId: formData.studentId,
-      teacherId: user?.uid || 'demo-teacher',
+    const skinfoldsPayload = formData.skinfoldProtocol !== 'none' ? {
+      protocol: formData.skinfoldProtocol,
+      measurements: {
+        triceps: formData.triceps ? parseFloat(formData.triceps) : undefined,
+        subscapular: formData.subscapular ? parseFloat(formData.subscapular) : undefined,
+        midaxillary: formData.midaxillary ? parseFloat(formData.midaxillary) : undefined,
+        suprailiac: formData.suprailiac ? parseFloat(formData.suprailiac) : undefined,
+        abdominal: formData.abdominal ? parseFloat(formData.abdominal) : undefined,
+        thigh: formData.skinfoldThigh ? parseFloat(formData.skinfoldThigh) : undefined,
+        chest: formData.skinfoldChest ? parseFloat(formData.skinfoldChest) : undefined,
+      },
+      bodyDensity: skinfoldResults?.bodyDensity,
+      bodyFatPercentage: skinfoldResults?.bodyFat,
+      sumOf7: skinfoldResults?.sumOf7,
+      sumOf3: skinfoldResults?.sumOf3,
+      classification: skinfoldResults?.classification,
+      fatMass: skinfoldResults?.fatMass,
+      leanMass: skinfoldResults?.leanMass
+    } : undefined;
+
+    const assessmentPayload = {
+      student_id: formData.studentId,
+      teacher_id: user?.uid || '',
       date: formData.date,
       measurements: {
         weight: parseFloat(formData.weight),
@@ -323,31 +351,27 @@ function NewAssessmentContent() {
         leftThigh: parseFloat(formData.leftThigh),
         rightCalf: formData.rightCalf ? parseFloat(formData.rightCalf) : undefined,
         leftCalf: formData.leftCalf ? parseFloat(formData.leftCalf) : undefined,
+        skinfolds: skinfoldsPayload
       },
-      skinfolds: formData.skinfoldProtocol !== 'none' ? {
-        protocol: formData.skinfoldProtocol,
-        measurements: {
-          triceps: formData.triceps ? parseFloat(formData.triceps) : undefined,
-          subscapular: formData.subscapular ? parseFloat(formData.subscapular) : undefined,
-          midaxillary: formData.midaxillary ? parseFloat(formData.midaxillary) : undefined,
-          suprailiac: formData.suprailiac ? parseFloat(formData.suprailiac) : undefined,
-          abdominal: formData.abdominal ? parseFloat(formData.abdominal) : undefined,
-          thigh: formData.skinfoldThigh ? parseFloat(formData.skinfoldThigh) : undefined,
-          chest: formData.skinfoldChest ? parseFloat(formData.skinfoldChest) : undefined,
-        },
-        bodyDensity: skinfoldResults?.bodyDensity,
-        bodyFatPercentage: skinfoldResults?.bodyFat,
-        sumOf7: skinfoldResults?.sumOf7,
-      } : undefined,
       objectives: formData.objectives,
       observations: formData.observations,
-      nextAssessmentDate: formData.nextAssessmentDate
+      next_assessment_date: formData.nextAssessmentDate || null
     };
 
-    // Save to localStorage temporarily
-    const savedAssessments = JSON.parse(safeStorage.getItem('teacher-assessments') || '[]');
-    savedAssessments.push(assessment);
-    safeStorage.setItem('teacher-assessments', JSON.stringify(savedAssessments));
+    if (!assessmentPayload.teacher_id) {
+      toast.error('Professor não identificado. Faça login novamente.');
+      return;
+    }
+
+    const { error } = await supabase
+      .from('assessments')
+      .insert(assessmentPayload);
+
+    if (error) {
+      console.error('Erro ao salvar avaliação:', error);
+      toast.error('Não foi possível salvar a avaliação.');
+      return;
+    }
 
     toast.success('Avaliação física salva com sucesso! 🎉');
     router.push('/teacher/assessments');
